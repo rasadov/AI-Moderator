@@ -1,0 +1,9 @@
+[project]
+name = "AIModerator"
+version = "0.1.0"
+description = ""
+readme = "README.md"
+requires-python = ">=3.14"
+dependencies = [
+    "pydantic>=2.13.4",
+]
