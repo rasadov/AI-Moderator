@@ -4,8 +4,10 @@ import json
 from google import genai
 from google.genai import types
 
+from src.models.audit import AuditIssue
 from src.models.input import Story
 from src.models.scoring import DimensionScores, ScoringResult
+from src.services.issues_builder import enrich_llm_issues, merge_issues
 from src.services.page_fetcher import PageMetadata
 
 DIMENSION_WEIGHTS = {
@@ -27,7 +29,14 @@ Dimensions:
 - context_alignment: Do title, assets, and context agree?
 - destination_match: Do linked pages (metadata) align with CTAs and story?
 
-Return JSON only with keys: dimensions (object with five int scores) and rationale (string).
+Also return an issues array. Each issue:
+- page_id: string or null
+- dimension: one of the five dimension keys above
+- severity: critical | warn | info
+- description: short human-readable explanation
+- metadata_fetch_status: fetched | fallback_slug | fallback_unavailable | null
+
+Return JSON only with keys: dimensions, rationale, issues.
 
 Story payload:
 {payload}
@@ -63,13 +72,21 @@ class ScoringService:
                     "type": p.type,
                     "cta": p.action.cta,
                     "url": p.action.url,
+                    "metadata_fetch_status": meta.metadata_fetch_status,
                 }
-                for p in story.pages
+                for p, meta in zip(story.pages, page_metadata, strict=True)
             ],
         }
-        return await asyncio.to_thread(self._score_sync, payload)
+        return await asyncio.to_thread(
+            self._score_sync, story, payload, page_metadata
+        )
 
-    def _score_sync(self, payload: dict) -> ScoringResult:
+    def _score_sync(
+        self,
+        story: Story,
+        payload: dict,
+        page_metadata: list[PageMetadata],
+    ) -> ScoringResult:
         prompt = SCORING_PROMPT.format(payload=json.dumps(payload, indent=2))
         response = self._client.models.generate_content(
             model=self._model,
@@ -82,10 +99,20 @@ class ScoringService:
         data = json.loads(text)
         dimensions = DimensionScores(**data["dimensions"])
         overall = self._weighted_overall(dimensions)
+
+        raw_issues = data.get("issues", [])
+        llm_issues = enrich_llm_issues(
+            [AuditIssue(**item) for item in raw_issues],
+            story.pages,
+            page_metadata,
+        )
+        issues = merge_issues(llm_issues, [])
+
         return ScoringResult(
             dimensions=dimensions,
             overall_score=overall,
             rationale=data.get("rationale", ""),
+            issues=issues,
         )
 
     def _weighted_overall(self, dimensions: DimensionScores) -> int:

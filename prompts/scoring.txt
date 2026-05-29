@@ -9,6 +9,8 @@ Dimensions:
 - context_alignment: Do title, assets, and context agree?
 - destination_match: Do linked pages (metadata) align with CTAs and story?
 
-Return JSON only with dimensions and a short rationale.
+Return JSON with dimensions, rationale, and an issues array.
 
-Overall score is computed server-side as a weighted average (20% each dimension).
+Each issue: page_id (or null), dimension, severity (critical|warn|info), description, metadata_fetch_status (fetched|fallback_slug|fallback_unavailable|null).
+
+Overall score is computed server-side as a weighted average (20% each dimension). Fetch-fallback issues are also added server-side.

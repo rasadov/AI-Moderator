@@ -5,72 +5,338 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>AIModerator Dashboard</title>
   <style>
-    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
-    h1 { font-size: 1.5rem; }
-    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
-    th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
-    th { background: #f5f5f5; }
-    tr:hover { background: #fafafa; cursor: pointer; }
-    #detail { margin-top: 1.5rem; padding: 1rem; background: #f9f9f9; border-radius: 6px; }
-    .status-pending { color: #888; }
-    .status-processing { color: #06c; }
-    .status-completed { color: #080; }
-    .status-failed { color: #c00; }
-    .decision-auto_publish { color: #080; font-weight: 600; }
-    .decision-block { color: #c00; font-weight: 600; }
+    :root {
+      --green: #15803d;
+      --amber: #b45309;
+      --orange: #c2410c;
+      --red: #b91c1c;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --bg: #f9fafb;
+    }
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; margin: 0; color: #111; background: #fff; }
+    .layout { display: grid; grid-template-columns: 1fr 420px; min-height: 100vh; }
+    .main { padding: 1.5rem 2rem; border-right: 1px solid var(--border); overflow: auto; }
+    .sidebar { padding: 1.5rem; background: var(--bg); overflow: auto; }
+    h1 { font-size: 1.35rem; margin: 0 0 0.25rem; }
+    .sub { color: var(--muted); font-size: 0.9rem; margin-bottom: 1rem; }
+  .toolbar { display: flex; gap: 1rem; align-items: center; margin-bottom: 1rem; font-size: 0.85rem; }
+    label { display: flex; align-items: center; gap: 0.35rem; cursor: pointer; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); text-align: left; }
+    th { background: #f3f4f6; font-weight: 600; }
+    tr.data-row { cursor: pointer; }
+    tr.data-row:hover { background: #f9fafb; }
+    tr.data-row.selected { background: #eff6ff; }
+    tr.history-row { background: #fafafa; font-size: 0.85rem; color: var(--muted); }
+    .tenant-header { background: #eef2ff; cursor: pointer; font-weight: 600; }
+    .tenant-header td { padding: 0.65rem 0.6rem; }
+    .tenant-toggle { display: inline-block; width: 1rem; }
+    .score-high { color: var(--green); font-weight: 700; }
+    .score-mid { color: var(--amber); font-weight: 700; }
+    .score-low { color: var(--red); font-weight: 700; }
+    .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; text-transform: uppercase; }
+    .badge-auto_publish { background: #dcfce7; color: var(--green); }
+    .badge-monitor { background: #fef3c7; color: var(--amber); }
+    .badge-human_review { background: #ffedd5; color: var(--orange); }
+    .badge-block { background: #fee2e2; color: var(--red); }
+    .status-pending { color: var(--muted); }
+    .status-processing { color: #2563eb; }
+    .status-completed { color: var(--green); }
+    .status-failed { color: var(--red); }
+    #detail-empty { color: var(--muted); font-size: 0.95rem; margin-top: 2rem; }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+    .detail-top h2 { margin: 0 0 0.25rem; font-size: 1.1rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; }
+    .score-big { font-size: 2.5rem; font-weight: 800; line-height: 1; text-align: right; }
+    .dim-row { margin-bottom: 0.65rem; }
+    .dim-label { display: flex; justify-content: space-between; font-size: 0.8rem; margin-bottom: 0.2rem; }
+    .bar-track { height: 8px; background: #e5e7eb; border-radius: 4px; overflow: hidden; }
+    .bar-fill { height: 100%; border-radius: 4px; transition: width 0.3s; }
+    .pages-row { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.5rem; }
+    .page-chip { font-size: 0.8rem; padding: 0.25rem 0.5rem; background: #f3f4f6; border-radius: 4px; display: flex; align-items: center; gap: 0.35rem; }
+    .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+    .dot-fetched { background: var(--green); }
+    .dot-fallback_slug { background: var(--amber); }
+    .dot-fallback_unavailable { background: var(--red); }
+    .issues h3, .rationale h3 { margin: 0 0 0.75rem; font-size: 0.95rem; }
+    .issue-card { border: 1px solid var(--border); border-radius: 6px; padding: 0.65rem 0.75rem; margin-bottom: 0.5rem; background: #fff; }
+    .issue-head { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.35rem; font-size: 0.8rem; }
+    .issue-icon { font-size: 1rem; }
+    .issue-dim { font-weight: 600; text-transform: capitalize; }
+    .issue-page { color: var(--muted); }
+    .issue-desc { font-size: 0.85rem; margin: 0; }
+    .issue-meta { font-size: 0.75rem; color: var(--muted); margin-top: 0.35rem; }
+    .issues-slug-note { font-size: 0.85rem; color: var(--muted); margin-top: 0.75rem; font-style: italic; }
+    .rationale p { margin: 0; font-size: 0.9rem; line-height: 1.5; white-space: pre-wrap; }
+    .sev-critical { border-left: 3px solid var(--red); }
+    .sev-warn { border-left: 3px solid var(--amber); }
+    .sev-info { border-left: 3px solid #3b82f6; }
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; }
+      .sidebar { border-top: 1px solid var(--border); }
+    }
   </style>
 </head>
 <body>
-  <h1>Story audit dashboard</h1>
-  <p>Auto-refreshes every 3s. Click a row for dimension scores.</p>
-  <table>
-    <thead>
-      <tr>
-        <th>ID</th>
-        <th>Story</th>
-        <th>Tenant</th>
-        <th>Status</th>
-        <th>Score</th>
-        <th>Decision</th>
-        <th>Updated</th>
-      </tr>
-    </thead>
-    <tbody id="rows"></tbody>
-  </table>
-  <div id="detail" hidden>
-    <h2>Audit detail</h2>
-    <pre id="detail-body"></pre>
+  <div class="layout">
+    <div class="main">
+      <h1>Story audit dashboard</h1>
+      <p class="sub">Grouped by tenant · latest run per story · refreshes every 3s</p>
+      <div class="toolbar">
+        <label><input type="checkbox" id="show-history" /> Show history (older re-runs)</label>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Story</th>
+            <th>Status</th>
+            <th>Score</th>
+            <th>Decision</th>
+            <th>Updated</th>
+          </tr>
+        </thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="sidebar">
+      <div id="detail-empty">Select an audit to view details</div>
+      <div id="detail" hidden></div>
+    </div>
   </div>
   <script>
     const api = "/api/v1";
+    let selectedId = null;
+    let collapsedTenants = new Set();
+    let allAudits = [];
 
-    async function loadAudits() {
-      const res = await fetch(`${api}/audits`);
-      const audits = await res.json();
+    function esc(s) {
+      return String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    }
+
+    const SCORE_RESTATEMENT = /.+ scored \d+\/100\.?$/i;
+
+    function isScoreRestatement(issue) {
+      return !issue.page_id && SCORE_RESTATEMENT.test((issue.description || "").trim());
+    }
+
+    function isFallbackSlugWarnCard(issue) {
+      if (issue.metadata_fetch_status === "fallback_slug" && issue.severity === "warn") return true;
+      const d = (issue.description || "").toLowerCase();
+      return issue.severity === "warn" && d.includes("slug inference");
+    }
+
+    function displayIssues(issues) {
+      return (issues || []).filter(i => !isScoreRestatement(i) && !isFallbackSlugWarnCard(i));
+    }
+
+    const DIM_LABELS = {
+      title_quality: "Title quality",
+      cta_coherence: "CTA coherence",
+      category_match: "Category match",
+      context_alignment: "Context alignment",
+      destination_match: "Destination match",
+    };
+
+    function scoreClass(score) {
+      if (score == null) return "";
+      if (score >= 80) return "score-high";
+      if (score >= 50) return "score-mid";
+      return "score-low";
+    }
+
+    function barColor(score) {
+      if (score >= 80) return "#15803d";
+      if (score >= 50) return "#b45309";
+      return "#b91c1c";
+    }
+
+    function badge(decision) {
+      if (!decision) return "—";
+      const label = decision.replace(/_/g, " ");
+      return `<span class="badge badge-${decision}">${label}</span>`;
+    }
+
+    function severityIcon(sev) {
+      if (sev === "critical") return "⛔";
+      if (sev === "warn") return "⚠️";
+      return "ℹ️";
+    }
+
+    function formatTenantName(audit) {
+      return audit.tenant_name || audit.tenant_id.replace(/^tenant_/, "").replace(/_/g, " ");
+    }
+
+    function latestPerStory(audits) {
+      const map = new Map();
+      for (const a of audits) {
+        const key = `${a.tenant_id}::${a.story_id}`;
+        const prev = map.get(key);
+        if (!prev || a.id > prev.id) map.set(key, a);
+      }
+      return map;
+    }
+
+    function groupByTenant(audits) {
+      const groups = new Map();
+      for (const a of audits) {
+        if (!groups.has(a.tenant_id)) groups.set(a.tenant_id, []);
+        groups.get(a.tenant_id).push(a);
+      }
+      return groups;
+    }
+
+    function renderTable(audits) {
+      const showHistory = document.getElementById("show-history").checked;
+      const latest = latestPerStory(audits);
+      const groups = groupByTenant(audits);
       const tbody = document.getElementById("rows");
-      tbody.innerHTML = audits.map(a => `
-        <tr data-id="${a.id}">
-          <td>${a.id}</td>
-          <td>${a.story_id}</td>
-          <td>${a.tenant_id}</td>
-          <td class="status-${a.status}">${a.status}</td>
-          <td>${a.overall_score ?? "—"}</td>
-          <td class="decision-${a.decision || ""}">${a.decision ?? "—"}</td>
-          <td>${new Date(a.updated_at).toLocaleString()}</td>
-        </tr>
-      `).join("");
-      tbody.querySelectorAll("tr").forEach(row => {
-        row.addEventListener("click", () => showDetail(row.dataset.id));
+      let html = "";
+
+      for (const [tenantId, tenantAudits] of groups) {
+        const sample = tenantAudits[0];
+        const tenantName = formatTenantName(sample);
+        const collapsed = collapsedTenants.has(tenantId);
+        const visibleCount = showHistory
+          ? tenantAudits.length
+          : [...latest.entries()].filter(([k]) => k.startsWith(tenantId + "::")).length;
+
+        html += `<tr class="tenant-header" data-tenant="${tenantId}">
+          <td colspan="6">
+            <span class="tenant-toggle">${collapsed ? "▶" : "▼"}</span>
+            ${tenantName}
+            <span style="font-weight:400;color:var(--muted)"> · ${visibleCount} story run(s)</span>
+          </td>
+        </tr>`;
+
+        if (collapsed) continue;
+
+        const sorted = [...tenantAudits].sort((a, b) => b.id - a.id);
+        for (const a of sorted) {
+          const isLatest = latest.get(`${a.tenant_id}::${a.story_id}`)?.id === a.id;
+          if (!showHistory && !isLatest) continue;
+
+          const rowClass = isLatest ? "data-row" : "data-row history-row";
+          const title = a.story_title ? ` title="${a.story_title}"` : "";
+          html += `<tr class="${rowClass}${selectedId === a.id ? " selected" : ""}" data-id="${a.id}"${title}>
+            <td>${a.id}${!isLatest ? " ↺" : ""}</td>
+            <td>${a.story_id}</td>
+            <td class="status-${a.status}">${a.status}</td>
+            <td class="${scoreClass(a.overall_score)}">${a.overall_score ?? "—"}</td>
+            <td>${badge(a.decision)}</td>
+            <td>${new Date(a.updated_at).toLocaleString()}</td>
+          </tr>`;
+        }
+      }
+
+      tbody.innerHTML = html;
+
+      tbody.querySelectorAll(".tenant-header").forEach(row => {
+        row.addEventListener("click", () => {
+          const tid = row.dataset.tenant;
+          if (collapsedTenants.has(tid)) collapsedTenants.delete(tid);
+          else collapsedTenants.add(tid);
+          renderTable(allAudits);
+        });
       });
+
+      tbody.querySelectorAll(".data-row").forEach(row => {
+        row.addEventListener("click", (e) => {
+          e.stopPropagation();
+          selectedId = Number(row.dataset.id);
+          renderTable(allAudits);
+          showDetail(selectedId);
+        });
+      });
+    }
+
+    function renderDetail(audit) {
+      const dims = audit.dimensions || {};
+      const dimBars = Object.entries(DIM_LABELS).map(([key, label]) => {
+        const val = dims[key] ?? 0;
+        return `<div class="dim-row">
+          <div class="dim-label"><span>${label}</span><span>${val}</span></div>
+          <div class="bar-track"><div class="bar-fill" style="width:${val}%;background:${barColor(val)}"></div></div>
+        </div>`;
+      }).join("");
+
+      const pages = (audit.pages || []).map(p => `
+        <span class="page-chip" title="${p.url}">
+          <span class="dot dot-${p.metadata_fetch_status}"></span>
+          ${p.page_id}
+        </span>
+      `).join("");
+
+      const visibleIssues = displayIssues(audit.issues);
+      const slugCount = (audit.pages || []).filter(p => p.metadata_fetch_status === "fallback_slug").length;
+      const issueCards = visibleIssues.length
+        ? visibleIssues.map(i => `
+          <div class="issue-card sev-${i.severity}">
+            <div class="issue-head">
+              <span class="issue-icon">${severityIcon(i.severity)}</span>
+              <span class="issue-dim">${DIM_LABELS[i.dimension] || i.dimension}</span>
+              ${i.page_id ? `<span class="issue-page">· ${i.page_id}</span>` : ""}
+              <span class="badge" style="background:#f3f4f6;text-transform:uppercase;font-size:0.65rem">${i.severity}</span>
+            </div>
+            <p class="issue-desc">${esc(i.description)}</p>
+            ${i.metadata_fetch_status ? `<div class="issue-meta">Metadata: ${i.metadata_fetch_status.replace(/_/g, " ")}</div>` : ""}
+          </div>
+        `).join("")
+        : `<p style="color:var(--muted);font-size:0.9rem">No issues flagged.</p>`;
+      const slugNote = slugCount > 0
+        ? `<p class="issues-slug-note">${slugCount} page(s) analysed via URL slug inference — live fetch unavailable.</p>`
+        : "";
+      const issues = issueCards + slugNote;
+
+      document.getElementById("detail-empty").hidden = true;
+      const el = document.getElementById("detail");
+      el.hidden = false;
+      el.innerHTML = `
+        <div class="card detail-top">
+          <div>
+            <h2>${audit.story_title || audit.story_id}</h2>
+            <div class="meta">${formatTenantName(audit)} · ${audit.story_id}</div>
+            <div style="margin-top:0.5rem">${badge(audit.decision)}</div>
+            <div class="pages-row">${pages || ""}</div>
+          </div>
+          <div class="score-big ${scoreClass(audit.overall_score)}">${audit.overall_score ?? "—"}</div>
+        </div>
+        <div class="card">
+          <h3 style="margin:0 0 0.75rem;font-size:0.95rem">Dimension scores</h3>
+          ${dimBars}
+        </div>
+        <div class="card issues">
+          <h3>Issues (${visibleIssues.length})</h3>
+          ${issues}
+        </div>
+        <div class="card rationale">
+          <h3>Rationale</h3>
+          <p>${esc(audit.rationale || "No rationale recorded.")}</p>
+        </div>
+      `;
     }
 
     async function showDetail(id) {
       const res = await fetch(`${api}/audits/${id}`);
+      if (!res.ok) return;
       const audit = await res.json();
-      document.getElementById("detail").hidden = false;
-      document.getElementById("detail-body").textContent = JSON.stringify(audit, null, 2);
+      renderDetail(audit);
     }
 
+    async function loadAudits() {
+      const res = await fetch(`${api}/audits`);
+      allAudits = await res.json();
+      renderTable(allAudits);
+      if (selectedId) {
+        const still = allAudits.find(a => a.id === selectedId);
+        if (still) showDetail(selectedId);
+      }
+    }
+
+    document.getElementById("show-history").addEventListener("change", () => renderTable(allAudits));
     loadAudits();
     setInterval(loadAudits, 3000);
   </script>

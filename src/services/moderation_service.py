@@ -3,6 +3,11 @@ from src.models.input import Story, Tenant
 from src.repositories.audit_repository import AuditRepository
 from src.services.asset_service import AssetService
 from src.services.decision_service import DecisionService
+from src.services.issues_builder import (
+    append_fallback_rationale_note,
+    build_fetch_issues,
+    merge_issues,
+)
 from src.services.page_fetcher import PageFetcher
 from src.services.scoring_service import ScoringService
 
@@ -40,20 +45,34 @@ class ModerationService:
             self._repo.update_status(audit_id, AuditStatus.PROCESSING)
 
             page_metadata = await self._page_fetcher.fetch_for_pages(story.pages)
+            page_infos = self._page_fetcher.page_fetch_info(story.pages, page_metadata)
             asset_summaries = await self._asset_service.summarize_pages(
                 story.pages, tenant_name
             )
             scoring = await self._scoring_service.score(
                 story, tenant_name, asset_summaries, page_metadata
             )
+
+            fetch_issues = build_fetch_issues(story.pages, page_metadata)
+            all_issues = merge_issues(scoring.issues, fetch_issues)
+            rationale = append_fallback_rationale_note(
+                scoring.rationale, page_infos
+            )
+
             decision = self._decision_service.decide(scoring.overall_score)
-            scores = scoring.dimensions.model_dump()
+            result = {
+                "story_title": story.story_title,
+                "tenant_name": tenant_name,
+                "dimensions": scoring.dimensions.model_dump(),
+                "issues": [i.model_dump() for i in all_issues],
+                "pages": [p.model_dump() for p in page_infos],
+            }
             self._repo.complete(
                 audit_id,
                 decision,
                 scoring.overall_score,
-                scores,
-                scoring.rationale,
+                result,
+                rationale,
             )
         except Exception as exc:
             self._repo.fail(audit_id, str(exc))

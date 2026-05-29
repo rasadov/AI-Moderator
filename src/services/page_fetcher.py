@@ -4,29 +4,36 @@ from urllib.parse import unquote, urlparse
 
 import httpx
 
+from src.models.audit import MetadataFetchStatus, PageFetchInfo
 from src.models.input import StoryPage
 
 
 class PageMetadata:
-    def __init__(self, url: str, title: str, description: str, source: str) -> None:
+    def __init__(
+        self,
+        url: str,
+        title: str,
+        description: str,
+        metadata_fetch_status: MetadataFetchStatus,
+    ) -> None:
         self.url = url
         self.title = title
         self.description = description
-        self.source = source
+        self.metadata_fetch_status = metadata_fetch_status
 
     def to_dict(self) -> dict[str, str]:
         return {
             "url": self.url,
             "title": self.title,
             "description": self.description,
-            "source": self.source,
+            "metadata_fetch_status": self.metadata_fetch_status,
         }
 
 
 def _slug_hint(url: str) -> str:
     path = urlparse(url).path.strip("/")
     if not path:
-        return url
+        return ""
     slug = path.split("/")[-1]
     return unquote(slug).replace("-", " ").replace("_", " ")
 
@@ -64,9 +71,21 @@ class PageFetcher:
         self._timeout = timeout_sec
 
     async def fetch_for_pages(self, pages: list[StoryPage]) -> list[PageMetadata]:
-        urls = list(dict.fromkeys(p.action.url for p in pages))
-        tasks = [self._fetch_one(url) for url in urls]
-        return await asyncio.gather(*tasks)
+        unique_urls = list(dict.fromkeys(p.action.url for p in pages))
+        url_results = dict(zip(unique_urls, await asyncio.gather(
+            *[self._fetch_one(url) for url in unique_urls]
+        )))
+        return [url_results[p.action.url] for p in pages]
+
+    def page_fetch_info(self, pages: list[StoryPage], metadata: list[PageMetadata]) -> list[PageFetchInfo]:
+        return [
+            PageFetchInfo(
+                page_id=page.page_id,
+                url=page.action.url,
+                metadata_fetch_status=meta.metadata_fetch_status,
+            )
+            for page, meta in zip(pages, metadata, strict=True)
+        ]
 
     async def _fetch_one(self, url: str) -> PageMetadata:
         try:
@@ -86,4 +105,6 @@ class PageFetcher:
             pass
 
         hint = _slug_hint(url)
-        return PageMetadata(url, hint, hint, "slug_inferred")
+        if hint:
+            return PageMetadata(url, hint, hint, "fallback_slug")
+        return PageMetadata(url, "", "", "fallback_unavailable")
