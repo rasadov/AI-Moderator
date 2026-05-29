@@ -138,4 +138,9 @@ In production, the same pipeline would rate against **concrete policies** per te
 
 ## Run it
 
-See [README.md](README.md): `uv sync`, `.env` with `GEMINI_API_KEY`, `uv run uvicorn src.main:app --reload`, ingest `fixtures/sample_tenant.json`. Reproduce the files in `output/` via the API endpoints above.
+See [README.md](README.md):
+
+- **Local:** `uv sync`, `.env` with `GEMINI_API_KEY`, `uv run uvicorn src.main:app --reload`
+- **Docker:** `docker compose up --build` (SQLite persisted in a named volume)
+
+Ingest `fixtures/sample_tenant.json` to reproduce the files in `output/`.

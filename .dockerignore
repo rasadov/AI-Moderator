@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.git/
+.env
+data/
+output/
+task.txt
+validation.txt
+*.md
+!README.md

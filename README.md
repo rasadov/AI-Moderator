@@ -14,6 +14,31 @@ uv run uvicorn src.main:app --reload
 
 Open http://localhost:8000 for the audit dashboard.
 
+## Docker
+
+Requires [Docker](https://docs.docker.com/get-docker/) and a `.env` file with `GEMINI_API_KEY` set.
+
+```bash
+cp .env.example .env
+# edit .env — set GEMINI_API_KEY
+
+docker compose up --build
+```
+
+Dashboard: http://localhost:8000
+
+Stop: `docker compose down` (add `-v` to remove the SQLite volume).
+
+**Without Compose:**
+
+```bash
+docker build -t aimoderator .
+docker run --rm -p 8000:8000 --env-file .env \
+  -e DATABASE_PATH=/app/data/moderator.db \
+  -v aimoderator-data:/app/data \
+  aimoderator
+```
+
 ## Ingest sample data
 
 **PowerShell** (use `curl.exe` — plain `curl` is an alias for `Invoke-WebRequest`):
