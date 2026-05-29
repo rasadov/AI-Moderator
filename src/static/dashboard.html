@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AIModerator Dashboard</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem; color: #1a1a1a; }
+    h1 { font-size: 1.5rem; }
+    table { border-collapse: collapse; width: 100%; margin-top: 1rem; }
+    th, td { border: 1px solid #ddd; padding: 0.5rem 0.75rem; text-align: left; }
+    th { background: #f5f5f5; }
+    tr:hover { background: #fafafa; cursor: pointer; }
+    #detail { margin-top: 1.5rem; padding: 1rem; background: #f9f9f9; border-radius: 6px; }
+    .status-pending { color: #888; }
+    .status-processing { color: #06c; }
+    .status-completed { color: #080; }
+    .status-failed { color: #c00; }
+    .decision-auto_publish { color: #080; font-weight: 600; }
+    .decision-block { color: #c00; font-weight: 600; }
+  </style>
+</head>
+<body>
+  <h1>Story audit dashboard</h1>
+  <p>Auto-refreshes every 3s. Click a row for dimension scores.</p>
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th>
+        <th>Story</th>
+        <th>Tenant</th>
+        <th>Status</th>
+        <th>Score</th>
+        <th>Decision</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="detail" hidden>
+    <h2>Audit detail</h2>
+    <pre id="detail-body"></pre>
+  </div>
+  <script>
+    const api = "/api/v1";
+
+    async function loadAudits() {
+      const res = await fetch(`${api}/audits`);
+      const audits = await res.json();
+      const tbody = document.getElementById("rows");
+      tbody.innerHTML = audits.map(a => `
+        <tr data-id="${a.id}">
+          <td>${a.id}</td>
+          <td>${a.story_id}</td>
+          <td>${a.tenant_id}</td>
+          <td class="status-${a.status}">${a.status}</td>
+          <td>${a.overall_score ?? "—"}</td>
+          <td class="decision-${a.decision || ""}">${a.decision ?? "—"}</td>
+          <td>${new Date(a.updated_at).toLocaleString()}</td>
+        </tr>
+      `).join("");
+      tbody.querySelectorAll("tr").forEach(row => {
+        row.addEventListener("click", () => showDetail(row.dataset.id));
+      });
+    }
+
+    async function showDetail(id) {
+      const res = await fetch(`${api}/audits/${id}`);
+      const audit = await res.json();
+      document.getElementById("detail").hidden = false;
+      document.getElementById("detail-body").textContent = JSON.stringify(audit, null, 2);
+    }
+
+    loadAudits();
+    setInterval(loadAudits, 3000);
+  </script>
+</body>
+</html>
