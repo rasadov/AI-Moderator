@@ -1,0 +1,48 @@
+{
+    "id": 1,
+    "tenant_id": "tenant_antarctic_league_001",
+    "story_id": "story_123",
+    "tenant_name": "Antarctic Football League",
+    "story_title": "Last 5 meetings: Penguin FC vs Seals United",
+    "status": "completed",
+    "decision": "monitor",
+    "overall_score": 65,
+    "rationale": "The title is clear and relevant. However, there is a significant mismatch in the destination mapping: page_1 (highlights video) links to a match report, while page_2 (ticket sales) links to a highlight reel page, causing a poor user experience. Categories are generally relevant but contain a specific date string that may be redundant.\n\nDestination analysis for 2 page(s) based on URL slug inference — live page data unavailable.",
+    "created_at": "2026-05-29T12:26:50.380282Z",
+    "updated_at": "2026-05-29T12:26:53.575336Z",
+    "dimensions": {
+      "title_quality": 95,
+      "cta_coherence": 50,
+      "category_match": 80,
+      "context_alignment": 60,
+      "destination_match": 40
+    },
+    "issues": [
+      {
+        "page_id": "page_2",
+        "dimension": "destination_match",
+        "severity": "critical",
+        "description": "The CTA 'Buy tickets' leads to a 'highlights' page instead of a ticket purchasing destination.",
+        "metadata_fetch_status": "fallback_slug"
+      },
+      {
+        "page_id": null,
+        "dimension": "category_match",
+        "severity": "info",
+        "description": "Category list includes a specific date-stamped tag which may be better suited for metadata rather than general navigation categories.",
+        "metadata_fetch_status": null
+      }
+    ],
+    "pages": [
+      {
+        "page_id": "page_1",
+        "url": "https://antarcticfootballleague.com/match-report",
+        "metadata_fetch_status": "fallback_slug"
+      },
+      {
+        "page_id": "page_2",
+        "url": "https://antarcticfootballleague.com/highlights",
+        "metadata_fetch_status": "fallback_slug"
+      }
+    ]
+  }
